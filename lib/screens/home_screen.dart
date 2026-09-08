@@ -157,14 +157,13 @@ class _HomeScreenState
     BuildContext context,
   ) {
     return Scaffold(
+      backgroundColor: Colors.white,
       appBar: AppBar(
-        backgroundColor: Colors.indigo,
-        title: Text(
-          'Inicio',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            color: Colors.white,
-          ),
+        backgroundColor: Colors.black,
+        title: Icon(
+          Icons.home_outlined,
+          size: 40,
+          color: Colors.white,
         ),
       ),
       body: Center(
@@ -174,19 +173,28 @@ class _HomeScreenState
             Text(
               '¡Bienvenido a aesthetic!',
               style: TextStyle(
-                fontSize: 18,
+                fontSize: 25,
+                color: Colors.black,
+                fontFamily: 'monospace',
+                fontWeight: FontWeight.bold,
               ),
+            ),
+            SizedBox(
+              height: 2,
             ),
             Text(
               'Agrega tus fotos con el boton de abajo',
               style: TextStyle(
-                fontSize: 18,
+                fontSize: 15,
               ),
             ),
           ],
         ),
       ),
+      // BOTON DE AGREGAR FOTOS
       floatingActionButton: FloatingActionButton(
+        backgroundColor: Colors.black,
+        foregroundColor: Colors.white,
         child: Icon(
           Icons.add,
         ),
@@ -197,38 +205,39 @@ class _HomeScreenState
                 (
                   context,
                 ) {
+                  // DIALOG DE SELECCION
                   return AlertDialog(
+                    backgroundColor: Colors.black,
                     actionsAlignment: MainAxisAlignment.spaceAround,
                     actions: [
                       Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
+                          // OPCION DE TOMAR FOTO
                           TextButton(
                             onPressed: _getImageFromCamera,
                             child: Text(
                               'Tomar foto',
                               style: TextStyle(
                                 fontSize: 16,
-                                color: Colors.black87,
+                                color: Colors.white,
                               ),
                             ),
                           ),
+                          // OPCION DE ELEGIR DE LA GALERIA
                           TextButton(
                             onPressed: _getImageFromGallery,
                             child: Text(
                               'Importar desde la galeria',
                               style: TextStyle(
                                 fontSize: 16,
-                                color: Colors.black87,
+                                color: Colors.white,
                               ),
                             ),
                           ),
                         ],
                       ),
                     ],
-                    insetPadding: EdgeInsets.all(
-                      10,
-                    ),
                   );
                 },
           );
