@@ -1,1 +1,105 @@
-# Aesthetic
+# Aesthetic 📸
+
+Aplicación móvil desarrollada en **Flutter** que permite capturar o importar una foto, aplicarle filtros en tiempo real y guardar el resultado en la galería del dispositivo.
+
+## Flujo de la app
+
+1. **Seleccionar**: el usuario elige entre tomar una foto con la cámara o importarla desde la galería.
+2. **Editar**: la imagen se muestra en una pantalla de edición con una barra de filtros en la parte inferior; cada filtro se aplica en tiempo real sobre la imagen.
+3. **Guardar**: la imagen filtrada se exporta y se guarda en la galería del dispositivo, mostrando una confirmación al usuario.
+
+## Arquitectura del proyecto
+
+El proyecto sigue una separación entre **screens** (UI/estado), **widgets** (componentes reutilizables) y **services** (lógica de acceso a plugins nativos), aislando cada dependencia de terceros detrás de una clase de servicio propia.
+
+```
+lib/
+├── main.dart                          # Punto de entrada, configura MaterialApp
+├── screens/
+│   ├── home_screen.dart               # Pantalla principal: selección de imagen y permisos
+│   └── filters_screen.dart            # Pantalla de edición: filtros y guardado
+├── widgets/
+│   └── permission_dialog.dart         # Diálogo para redirigir a Configuración si el permiso fue denegado permanentemente
+└── services/
+    ├── image_picker_service.dart      # Wrapper de `image_picker`
+    ├── permission_handler_service.dart# Wrapper de `permission_handler`
+    ├── flutter_image_filter_service.dart # Wrapper de `flutter_image_filters`
+    └── gal_services.dart              # Wrapper de `gal` para guardar en galería
+```
+
+## Dependencias (plugins) utilizadas
+
+| Categoría | Plugin | Uso en el proyecto |
+|---|---|---|
+| Captura de imágenes | `image_picker` | Obtener foto desde cámara o galería (`ImagePickerService`) |
+| Filtros | `flutter_image_filters` | Aplicar shaders (brillo, escala de grises, monocromo, false color, posterizado) sobre un `TextureSource` (`FiltersService`) |
+| Guardado | `gal` | Guardar los bytes PNG de la imagen editada en la galería (`GalServices`) |
+| Permisos | `permission_handler` | Solicitar, consultar y redirigir a configuración el permiso de cámara (`PermissionHandlerService`) |
+
+## Detalle por módulo
+
+### `main.dart`
+Inicializa la app con `runApp`, define `MyApp` como `StatelessWidget` raíz con un `MaterialApp` sin banner de debug, cuya pantalla inicial es `HomeScreen`.
+
+### `HomeScreen`
+- Al montarse (`initState`), solicita automáticamente el permiso de cámara (`_initRequestCameraPermission`). Si el permiso quedó **permanentemente denegado**, muestra el `PermissionDialog`.
+- Botón flotante (`FloatingActionButton`) que abre un `AlertDialog` con dos opciones:
+  - **Tomar foto**: llama a `_getImageFromCamera`, que revisa el estado del permiso:
+    - `isGranted` → abre la cámara directamente.
+    - `isDenied` → vuelve a solicitar el permiso; si se concede, abre la cámara.
+    - `isPermanentlyDenied` → muestra el diálogo para ir a Configuración.
+  - **Importar desde la galería**: llama a `_getImageFromGallery`, que no requiere permiso explícito porque `image_picker` gestiona el acceso a la galería internamente.
+- Si el usuario cancela la selección (`XFile` nulo), no ocurre ninguna navegación (manejo defensivo de errores).
+- Al obtener una imagen válida, navega a `FiltersScreen` pasándole el `XFile`.
+
+### `PermissionDialog`
+`StatelessWidget` que recibe el `PermissionHandlerService` por constructor. Muestra un `AlertDialog` con dos acciones:
+- **Ir a configuraciones**: cierra el diálogo y llama a `openSettings()` (abre la pantalla de ajustes de la app en el sistema operativo).
+- **Cancelar**: solo cierra el diálogo.
+
+### `FiltersScreen`
+- Recibe el `XFile` de la imagen seleccionada.
+- En `initState`, convierte el archivo en un `TextureSource` (`_loadTexture`) mediante `FiltersService.loadImage`, necesario para aplicar los shaders.
+- Mientras el `TextureSource` no esté listo, muestra la imagen original con `Image.file`; una vez aplicado un filtro, se muestra con `RawImage` usando el `ui.Image` resultante.
+- Barra inferior horizontal (`ListView` con `scrollDirection: Axis.horizontal`) con 5 botones de filtro:
+
+| Botón | Método | Filtro aplicado (`flutter_image_filters`) |
+|---|---|---|
+| ORIGINAL | `applyBrightnessFilter` | `BrightnessShaderConfiguration` con brillo `0.0` (imagen sin cambios) |
+| B&W | `applyBlackAndWhite` | `GrayscaleShaderConfiguration` |
+| SEPIA | `applyMonochrome` | `MonochromeShaderConfiguration` |
+| DUOTONE | `applyDuotone` | `FalseColorShaderConfiguration` |
+| POSTER | `applyPoster` | `PosterizeShaderConfiguration` con `colorLevels = 3.0` |
+
+- **Guardar** (ícono en el `AppBar`): convierte el `ui.Image` filtrado a bytes PNG (`toByteData` + `ImageByteFormat.png`), los envía a `GalServices.saveImageToGallery`, y muestra un `SnackBar` de confirmación ("Imagen guardada"). Antes de usar el `context` tras el `await`, valida `mounted` para evitar errores si el widget ya no está en el árbol.
+
+### Servicios (`services/`)
+
+- **`ImagePickerService`**: expone `loadImageFromGallery()` y `loadImageFromCamera()`, ambos usando `ImagePicker().pickImage(source: ...)`.
+- **`PermissionHandlerService`**: expone `requestCameraPermission()`, `checkCameraPermission()` y `openSettings()`, encapsulando `Permission.camera` y `openAppSettings()`.
+- **`FiltersService`**: expone `loadImage()` para crear el `TextureSource`, y un método por cada filtro (`original`, `blackAndWhite`, `monochrome`, `duotone`, `poster`), cada uno instanciando la configuración de shader correspondiente y exportándola sobre el tamaño original de la imagen.
+- **`GalServices`**: expone `saveImageToGallery(Uint8List bytes)`, que llama a `Gal.putImageBytes` guardando la imagen dentro de un álbum llamado `"aesthetic"`.
+
+## Manejo de permisos
+
+El manejo de permisos se concentra en el flujo de captura por cámara (la galería no requiere permiso explícito vía `image_picker`):
+
+1. Al iniciar la app se solicita el permiso de cámara una única vez.
+2. Cada vez que el usuario intenta tomar una foto, se vuelve a chequear el estado (`granted`, `denied`, `permanentlyDenied`) antes de abrir la cámara.
+3. Si el permiso fue denegado permanentemente, se muestra un diálogo que redirige a la configuración del sistema en lugar de bloquear la app o lanzar una excepción.
+
+## Requisitos para ejecutar el proyecto
+
+Este repositorio incluye únicamente el código Dart de `lib/`; para correrlo hace falta además:
+
+- Flutter SDK instalado.
+- Un `pubspec.yaml` que declare las dependencias: `image_picker`, `permission_handler`, `flutter_image_filters`, `gal`.
+- Configuración nativa de permisos:
+  - **Android**: permisos de cámara y almacenamiento en `AndroidManifest.xml`.
+  - **iOS**: claves `NSCameraUsageDescription` y `NSPhotoLibraryUsageDescription`/`NSPhotoLibraryAddUsageDescription` en `Info.plist`.
+
+```bash
+flutter pub get
+flutter run
+```
+
