@@ -1,6 +1,6 @@
 import 'dart:ui' as ui;
-
 import 'package:aesthetic/services/flutter_image_filter_service.dart';
+import 'package:aesthetic/services/gal_services.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_image_filters/flutter_image_filters.dart';
 import 'package:image_picker/image_picker.dart';
@@ -31,6 +31,7 @@ class _FiltersScreenState
         > {
   // SERVICIOS
   final filterServices = FiltersService();
+  final galServices = GalServices();
 
   // ESTADOS
   TextureSource? textureSource;
@@ -71,7 +72,7 @@ class _FiltersScreenState
       return;
     }
 
-    final filtered = await filterServices.applyBrightness(
+    final filtered = await filterServices.original(
       textureSource!,
     );
 
@@ -82,20 +83,141 @@ class _FiltersScreenState
     );
   }
 
+  Future<
+    void
+  >
+  applyBlackAndWhite() async {
+    if (textureSource ==
+        null) {
+      return;
+    }
+
+    final filtered = await filterServices.blackAndWhite(
+      textureSource!,
+    );
+
+    setState(
+      () {
+        filteredImage = filtered;
+      },
+    );
+  }
+
+  Future<
+    void
+  >
+  applyMonochrome() async {
+    if (textureSource ==
+        null) {
+      return;
+    }
+
+    final filtered = await filterServices.monochrome(
+      textureSource!,
+    );
+
+    setState(
+      () {
+        filteredImage = filtered;
+      },
+    );
+  }
+
+  Future<
+    void
+  >
+  applyDuotone() async {
+    if (textureSource ==
+        null) {
+      return;
+    }
+
+    final filtered = await filterServices.duotone(
+      textureSource!,
+    );
+
+    setState(
+      () {
+        filteredImage = filtered;
+      },
+    );
+  }
+
+  Future<
+    void
+  >
+  applyPoster() async {
+    if (textureSource ==
+        null) {
+      return;
+    }
+
+    final filtered = await filterServices.poster(
+      textureSource!,
+    );
+
+    setState(
+      () {
+        filteredImage = filtered;
+      },
+    );
+  }
+
+  // Metodo para guardar la imagen con filtros en la galeria del dispositivo.
+  Future<
+    void
+  >
+  saveImage() async {
+    final byteData = await filteredImage!.toByteData(
+      format: ui.ImageByteFormat.png,
+    );
+
+    final imageSave = byteData!.buffer.asUint8List();
+
+    await galServices.saveImageToGallery(
+      imageSave,
+    );
+
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Imagen guardada',
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(
     BuildContext context,
   ) {
     return Scaffold(
+      backgroundColor: Colors.grey,
       appBar: AppBar(
-        backgroundColor: Colors.indigo,
+        centerTitle: true,
+        backgroundColor: Colors.black,
         title: Text(
           'Filtros',
           style: TextStyle(
             color: Colors.white,
             fontWeight: FontWeight.bold,
+            fontFamily: 'monospace',
           ),
         ),
+        actions: [
+          IconButton(
+            iconSize: 32,
+            color: Colors.white,
+            onPressed: saveImage,
+            icon: Icon(
+              Icons.save_alt_sharp,
+            ),
+          ),
+        ],
       ),
       body: Center(
         child:
@@ -112,12 +234,7 @@ class _FiltersScreenState
       ),
       bottomNavigationBar: Container(
         height: 85,
-        color: const ui.Color.fromARGB(
-          71,
-          133,
-          133,
-          133,
-        ),
+        color: Colors.black,
         child: ListView(
           scrollDirection: Axis.horizontal,
           padding: EdgeInsets.symmetric(
@@ -126,24 +243,25 @@ class _FiltersScreenState
           children: [
             Center(
               child: ElevatedButton(
-                onPressed: () {},
+                onPressed: applyBrightnessFilter,
                 style: ElevatedButton.styleFrom(
-                  foregroundColor: Colors.indigo,
+                  foregroundColor: Colors.black,
                   fixedSize: Size(
-                    60,
-                    72,
+                    20,
+                    45,
                   ),
                   padding: EdgeInsets.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadiusGeometry.circular(
-                      20,
+                      10,
                     ),
                   ),
                 ),
                 child: Text(
-                  'FILTER',
+                  'ORIGINAL',
                   style: TextStyle(
+                    fontSize: 12,
                     letterSpacing: 0.5,
                     fontWeight: FontWeight.w600,
                   ),
@@ -155,24 +273,25 @@ class _FiltersScreenState
             ),
             Center(
               child: ElevatedButton(
-                onPressed: () {},
+                onPressed: applyBlackAndWhite,
                 style: ElevatedButton.styleFrom(
-                  foregroundColor: Colors.indigo,
+                  foregroundColor: Colors.grey,
                   fixedSize: Size(
-                    60,
-                    72,
+                    20,
+                    45,
                   ),
                   padding: EdgeInsets.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadiusGeometry.circular(
-                      20,
+                      10,
                     ),
                   ),
                 ),
                 child: Text(
-                  'FILTER',
+                  'B&W',
                   style: TextStyle(
+                    fontSize: 12,
                     letterSpacing: 0.5,
                     fontWeight: FontWeight.w600,
                   ),
@@ -184,24 +303,25 @@ class _FiltersScreenState
             ),
             Center(
               child: ElevatedButton(
-                onPressed: () {},
+                onPressed: applyMonochrome,
                 style: ElevatedButton.styleFrom(
-                  foregroundColor: Colors.indigo,
+                  foregroundColor: Colors.orange,
                   fixedSize: Size(
-                    60,
-                    72,
+                    20,
+                    45,
                   ),
                   padding: EdgeInsets.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadiusGeometry.circular(
-                      20,
+                      10,
                     ),
                   ),
                 ),
                 child: Text(
-                  'FILTER',
+                  'SEPIA',
                   style: TextStyle(
+                    fontSize: 12,
                     letterSpacing: 0.5,
                     fontWeight: FontWeight.w600,
                   ),
@@ -213,24 +333,25 @@ class _FiltersScreenState
             ),
             Center(
               child: ElevatedButton(
-                onPressed: () {},
+                onPressed: applyDuotone,
                 style: ElevatedButton.styleFrom(
-                  foregroundColor: Colors.indigo,
+                  foregroundColor: Colors.indigoAccent,
                   fixedSize: Size(
-                    60,
-                    72,
+                    20,
+                    45,
                   ),
                   padding: EdgeInsets.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadiusGeometry.circular(
-                      20,
+                      10,
                     ),
                   ),
                 ),
                 child: Text(
-                  'FILTER',
+                  'DUOTONE',
                   style: TextStyle(
+                    fontSize: 12,
                     letterSpacing: 0.5,
                     fontWeight: FontWeight.w600,
                   ),
@@ -242,24 +363,25 @@ class _FiltersScreenState
             ),
             Center(
               child: ElevatedButton(
-                onPressed: () {},
+                onPressed: applyPoster,
                 style: ElevatedButton.styleFrom(
-                  foregroundColor: Colors.indigo,
+                  foregroundColor: Colors.redAccent,
                   fixedSize: Size(
-                    60,
-                    72,
+                    20,
+                    45,
                   ),
                   padding: EdgeInsets.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadiusGeometry.circular(
-                      20,
+                      10,
                     ),
                   ),
                 ),
                 child: Text(
-                  'FILTER',
+                  'POSTER',
                   style: TextStyle(
+                    fontSize: 12,
                     letterSpacing: 0.5,
                     fontWeight: FontWeight.w600,
                   ),
