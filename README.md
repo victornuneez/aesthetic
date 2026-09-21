@@ -1,4 +1,4 @@
-# Aesthetic 📸
+# Aesthetic
 
 Aplicación móvil desarrollada en **Flutter** que permite capturar o importar una foto, aplicarle filtros en tiempo real y guardar el resultado en la galería del dispositivo.
 
