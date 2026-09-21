@@ -102,4 +102,6 @@ Este repositorio incluye únicamente el código Dart de `lib/`; para correrlo ha
 flutter pub get
 flutter run
 ```
+## Autor
 
+Victor Nunez
