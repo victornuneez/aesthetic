@@ -4,9 +4,9 @@ Aplicación móvil desarrollada en **Flutter** que permite capturar o importar u
 
 ## Live Demo
 
-[Probar Aesthetic en el navegador](https://victornuneez.github.io/aesthetic/) (disponible tras el despliegue).
+[Probar Aesthetic en el navegador](https://victornuneez.github.io/aesthetic/).
 
-La versión web permite elegir una imagen local, aplicar los cinco filtros y descargar el PNG. No utiliza cámara ni álbum nativo; el procesamiento ocurre en el navegador. No se envían fotos a un servidor.
+La versión web permite importar una imagen local o capturar una foto desde la cámara del navegador (HTTPS y permiso explícito), aplicar los cinco filtros y descargar el PNG. La interfaz se adapta a escritorio y pantallas pequeñas. No utiliza el álbum nativo; el procesamiento ocurre en el navegador. No se envían fotos a un servidor. La cámara se apaga al capturar o cerrar la pantalla.
 
 ## Flujo de la app
 
@@ -134,7 +134,7 @@ La prueba de widgets comprueba la pantalla inicial y las opciones de selección.
 
 ## Limitaciones
 
-Proyecto académico de edición local. No incluye cuentas, sincronización ni edición avanzada. La compatibilidad de filtros y permisos debe verificarse en dispositivos Android/iOS; la versión web requiere comprobar los filtros y la descarga en un navegador compatible.
+Proyecto académico de edición local. No incluye cuentas, sincronización ni edición avanzada. La compatibilidad de filtros y permisos debe verificarse en dispositivos Android/iOS; la versión web requiere comprobar cámara, filtros y descarga en un navegador compatible. Si no hay cámara o se deniega el permiso, se puede importar una imagen.
 
 ## Autor
 

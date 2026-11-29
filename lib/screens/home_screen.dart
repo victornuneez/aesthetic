@@ -4,6 +4,8 @@ import 'package:aesthetic/services/permission_handler_service.dart';
 import 'package:aesthetic/widgets/permission_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'web_camera_stub.dart' if (dart.library.js_interop) 'web_camera_screen.dart';
+import 'web_home_view.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 class HomeScreen
@@ -35,7 +37,7 @@ class _HomeScreenState
     if (_picking) return;
     setState(() => _picking = true);
     try {
-      if (camera) {
+      if (camera && !kIsWeb) {
         var status = await permissionService.checkCameraPermission();
         if (status.isDenied) status = await permissionService.requestCameraPermission();
         if (!mounted) return;
@@ -51,7 +53,7 @@ class _HomeScreenState
         }
       }
       final picture = camera
-          ? await imagePickerService.loadImageFromCamera()
+          ? (kIsWeb ? await captureWebPhoto(context) : await imagePickerService.loadImageFromCamera())
           : await imagePickerService.loadImageFromGallery();
       if (!mounted || picture == null) return;
       await Navigator.push(context, MaterialPageRoute(
@@ -88,6 +90,7 @@ class _HomeScreenState
   Widget build(
     BuildContext context,
   ) {
+    if (kIsWeb) return WebHomeView(busy: _picking, onImport: () => _pickImage(false), onCamera: () => _pickImage(true));
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
