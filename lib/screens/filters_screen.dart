@@ -1,4 +1,5 @@
 import 'dart:ui' as ui;
+import 'web_editor_view.dart';
 import 'package:aesthetic/services/flutter_image_filter_service.dart';
 import 'package:aesthetic/services/gal_services.dart';
 import 'package:flutter/material.dart';
@@ -45,6 +46,7 @@ class _FiltersScreenState
   }
 
   bool _busy = true;
+  int _selectedFilter = 0;
 
   void _showError(String message) {
     if (!mounted) return;
@@ -68,7 +70,7 @@ class _FiltersScreenState
   }
 
   // Una sola operación a la vez evita que un resultado anterior reemplace otro.
-  Future<void> _applyFilter(Future<ui.Image> Function(TextureSource) filter) async {
+  Future<void> _applyFilter(Future<ui.Image> Function(TextureSource) filter, int index) async {
     final source = textureSource;
     if (_busy || source == null) return;
     setState(() => _busy = true);
@@ -79,7 +81,7 @@ class _FiltersScreenState
         return;
       }
       final previous = filteredImage;
-      setState(() => filteredImage = filtered);
+      setState(() { filteredImage = filtered; _selectedFilter = index; });
       previous?.dispose();
     } catch (error) {
       _showError('No se pudo aplicar el filtro.');
@@ -88,11 +90,11 @@ class _FiltersScreenState
     }
   }
 
-  Future<void> applyBrightnessFilter() => _applyFilter(filterServices.original);
-  Future<void> applyBlackAndWhite() => _applyFilter(filterServices.blackAndWhite);
-  Future<void> applyMonochrome() => _applyFilter(filterServices.monochrome);
-  Future<void> applyDuotone() => _applyFilter(filterServices.duotone);
-  Future<void> applyPoster() => _applyFilter(filterServices.poster);
+  Future<void> applyBrightnessFilter() => _applyFilter(filterServices.original, 0);
+  Future<void> applyBlackAndWhite() => _applyFilter(filterServices.blackAndWhite, 1);
+  Future<void> applyMonochrome() => _applyFilter(filterServices.monochrome, 2);
+  Future<void> applyDuotone() => _applyFilter(filterServices.duotone, 3);
+  Future<void> applyPoster() => _applyFilter(filterServices.poster, 4);
 
   // Exporta también la imagen original cuando todavía no se eligió un filtro.
   Future<void> saveImage() async {
@@ -135,6 +137,7 @@ class _FiltersScreenState
   Widget build(
     BuildContext context,
   ) {
+    if (kIsWeb) return WebEditorView(image: filteredImage ?? textureSource?.image, busy: _busy, selected: _selectedFilter, onFilter: [applyBrightnessFilter, applyBlackAndWhite, applyMonochrome, applyDuotone, applyPoster], onSave: saveImage, filename: widget.image.name);
     return Scaffold(
       backgroundColor: Colors.grey,
       appBar: AppBar(
