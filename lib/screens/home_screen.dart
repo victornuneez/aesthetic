@@ -3,6 +3,7 @@ import 'package:aesthetic/services/image_picker_service.dart';
 import 'package:aesthetic/services/permission_handler_service.dart';
 import 'package:aesthetic/widgets/permission_dialog.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:permission_handler/permission_handler.dart';
 
 class HomeScreen
@@ -144,8 +145,8 @@ class _HomeScreenState
                       Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          // OPCION DE TOMAR FOTO
-                          TextButton(
+                          // OPCION DE TOMAR FOTO (solo en dispositivos nativos)
+                          if (!kIsWeb) TextButton(
                             onPressed: () {
                               Navigator.pop(context);
                               _pickImage(true);
@@ -165,7 +166,7 @@ class _HomeScreenState
                               _pickImage(false);
                             },
                             child: Text(
-                              'Importar desde la galeria',
+                              kIsWeb ? 'Elegir imagen' : 'Importar desde la galeria',
                               style: TextStyle(
                                 fontSize: 16,
                                 color: Colors.white,
