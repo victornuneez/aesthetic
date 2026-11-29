@@ -3,7 +3,6 @@ import 'package:aesthetic/services/image_picker_service.dart';
 import 'package:aesthetic/services/permission_handler_service.dart';
 import 'package:aesthetic/widgets/permission_dialog.dart';
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 class HomeScreen
@@ -29,26 +28,40 @@ class _HomeScreenState
   final imagePickerService = ImagePickerService();
   final permissionService = PermissionHandlerService();
 
-  @override
-  void initState() {
-    super.initState();
+  bool _picking = false;
 
-    // Pedimos el acceso a la camara al construir la interfaz de la app por primera vez.
-    _initRequestCameraPermission();
-  }
-
-  // Metodo que intermediario que solicita al servicio el permiso de la camara del dispositivo
-  Future<
-    void
-  >
-  _initRequestCameraPermission() async {
-    final status = await permissionService.requestCameraPermission();
-    debugPrint(
-      'Estado de permisos actual: $status',
-    );
-
-    if (status.isPermanentlyDenied) {
-      await _showPermissionDialog();
+  Future<void> _pickImage(bool camera) async {
+    if (_picking) return;
+    setState(() => _picking = true);
+    try {
+      if (camera) {
+        var status = await permissionService.checkCameraPermission();
+        if (status.isDenied) status = await permissionService.requestCameraPermission();
+        if (!mounted) return;
+        if (status.isPermanentlyDenied) {
+          await _showPermissionDialog();
+          return;
+        }
+        if (!status.isGranted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Permiso de cámara no concedido')),
+          );
+          return;
+        }
+      }
+      final picture = camera
+          ? await imagePickerService.loadImageFromCamera()
+          : await imagePickerService.loadImageFromGallery();
+      if (!mounted || picture == null) return;
+      await Navigator.push(context, MaterialPageRoute(
+        builder: (_) => FiltersScreen(image: picture),
+      ));
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No se pudo abrir la imagen')),
+      );
+    } finally {
+      if (mounted) setState(() => _picking = false);
     }
   }
 
@@ -67,88 +80,6 @@ class _HomeScreenState
               permissionService: permissionService,
             );
           },
-    );
-  }
-
-  // Metodo auxiliar que crea y navega a la pantalla de filtros.
-  void _navigateFiltersScreen(
-    XFile picture,
-  ) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder:
-            (
-              context,
-            ) {
-              return FiltersScreen(
-                image: picture,
-              );
-            },
-      ),
-    );
-  }
-
-  // Metodo intermediario que obtiene la imagen desde la camara del dispositivo.
-  Future<
-    void
-  >
-  _getImageFromCamera() async {
-    final status = await permissionService.checkCameraPermission();
-    debugPrint(
-      'Estado actual: $status',
-    );
-
-    // ESTADO CONCEDIDO
-    if (status.isGranted) {
-      final picture = await imagePickerService.loadImageFromCamera();
-
-      if (picture ==
-          null) {
-        return;
-      }
-
-      _navigateFiltersScreen(
-        picture,
-      );
-
-      // ESTADO DENEGADO
-    } else if (status.isDenied) {
-      final newStatus = await permissionService.requestCameraPermission();
-
-      if (newStatus.isGranted) {
-        final picture = await imagePickerService.loadImageFromCamera();
-
-        if (picture ==
-            null) {
-          return;
-        }
-
-        _navigateFiltersScreen(
-          picture,
-        );
-      }
-
-      // ESTADO PERMANENTEMENTE DENEGADO.
-    } else if (status.isPermanentlyDenied) {
-      _showPermissionDialog();
-    }
-  }
-
-  // Metodo intermediario que obtiene la imagen desde la galeria del dispositivo.
-  Future<
-    void
-  >
-  _getImageFromGallery() async {
-    final picture = await imagePickerService.loadImageFromGallery();
-
-    if (picture ==
-        null) {
-      return;
-    }
-
-    _navigateFiltersScreen(
-      picture,
     );
   }
 
@@ -198,7 +129,7 @@ class _HomeScreenState
         child: Icon(
           Icons.add,
         ),
-        onPressed: () {
+        onPressed: _picking ? null : () {
           showDialog(
             context: context,
             builder:
@@ -215,7 +146,10 @@ class _HomeScreenState
                         children: [
                           // OPCION DE TOMAR FOTO
                           TextButton(
-                            onPressed: _getImageFromCamera,
+                            onPressed: () {
+                              Navigator.pop(context);
+                              _pickImage(true);
+                            },
                             child: Text(
                               'Tomar foto',
                               style: TextStyle(
@@ -226,7 +160,10 @@ class _HomeScreenState
                           ),
                           // OPCION DE ELEGIR DE LA GALERIA
                           TextButton(
-                            onPressed: _getImageFromGallery,
+                            onPressed: () {
+                              Navigator.pop(context);
+                              _pickImage(false);
+                            },
                             child: Text(
                               'Importar desde la galeria',
                               style: TextStyle(

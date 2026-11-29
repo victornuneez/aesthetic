@@ -44,151 +44,88 @@ class _FiltersScreenState
     _loadTexture();
   }
 
-  // Metodo que convierte la imagen recibida en un objeto TextureSource listo para utilizar
-  Future<
-    void
-  >
-  _loadTexture() async {
-    final file = File(
-      widget.image.path,
-    );
-    final texture = await filterServices.loadImage(
-      file,
-    );
+  bool _busy = true;
 
-    setState(
-      () {
-        textureSource = texture;
-      },
-    );
-  }
-
-  Future<
-    void
-  >
-  applyBrightnessFilter() async {
-    if (textureSource ==
-        null) {
-      return;
-    }
-
-    final filtered = await filterServices.original(
-      textureSource!,
-    );
-
-    setState(
-      () {
-        filteredImage = filtered;
-      },
-    );
-  }
-
-  Future<
-    void
-  >
-  applyBlackAndWhite() async {
-    if (textureSource ==
-        null) {
-      return;
-    }
-
-    final filtered = await filterServices.blackAndWhite(
-      textureSource!,
-    );
-
-    setState(
-      () {
-        filteredImage = filtered;
-      },
-    );
-  }
-
-  Future<
-    void
-  >
-  applyMonochrome() async {
-    if (textureSource ==
-        null) {
-      return;
-    }
-
-    final filtered = await filterServices.monochrome(
-      textureSource!,
-    );
-
-    setState(
-      () {
-        filteredImage = filtered;
-      },
-    );
-  }
-
-  Future<
-    void
-  >
-  applyDuotone() async {
-    if (textureSource ==
-        null) {
-      return;
-    }
-
-    final filtered = await filterServices.duotone(
-      textureSource!,
-    );
-
-    setState(
-      () {
-        filteredImage = filtered;
-      },
-    );
-  }
-
-  Future<
-    void
-  >
-  applyPoster() async {
-    if (textureSource ==
-        null) {
-      return;
-    }
-
-    final filtered = await filterServices.poster(
-      textureSource!,
-    );
-
-    setState(
-      () {
-        filteredImage = filtered;
-      },
-    );
-  }
-
-  // Metodo para guardar la imagen con filtros en la galeria del dispositivo.
-  Future<
-    void
-  >
-  saveImage() async {
-    final byteData = await filteredImage!.toByteData(
-      format: ui.ImageByteFormat.png,
-    );
-
-    final imageSave = byteData!.buffer.asUint8List();
-
-    await galServices.saveImageToGallery(
-      imageSave,
-    );
-
+  void _showError(String message) {
     if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
 
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(
-      SnackBar(
-        content: Text(
-          'Imagen guardada',
-        ),
-      ),
-    );
+  // Carga la textura y evita actualizar una pantalla que ya fue cerrada.
+  Future<void> _loadTexture() async {
+    try {
+      final texture = await filterServices.loadImage(File(widget.image.path));
+      if (!mounted) return;
+      setState(() => textureSource = texture);
+    } catch (error) {
+      _showError('No se pudo cargar la imagen.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  // Una sola operación a la vez evita que un resultado anterior reemplace otro.
+  Future<void> _applyFilter(Future<ui.Image> Function(TextureSource) filter) async {
+    final source = textureSource;
+    if (_busy || source == null) return;
+    setState(() => _busy = true);
+    try {
+      final filtered = await filter(source);
+      if (!mounted) {
+        filtered.dispose();
+        return;
+      }
+      final previous = filteredImage;
+      setState(() => filteredImage = filtered);
+      previous?.dispose();
+    } catch (error) {
+      _showError('No se pudo aplicar el filtro.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> applyBrightnessFilter() => _applyFilter(filterServices.original);
+  Future<void> applyBlackAndWhite() => _applyFilter(filterServices.blackAndWhite);
+  Future<void> applyMonochrome() => _applyFilter(filterServices.monochrome);
+  Future<void> applyDuotone() => _applyFilter(filterServices.duotone);
+  Future<void> applyPoster() => _applyFilter(filterServices.poster);
+
+  // Exporta también la imagen original cuando todavía no se eligió un filtro.
+  Future<void> saveImage() async {
+    final source = textureSource;
+    if (_busy || source == null) return;
+    setState(() => _busy = true);
+    ui.Image? snapshot;
+    try {
+      final image = filteredImage;
+      if (image == null) {
+        snapshot = await filterServices.original(source);
+      } else {
+        // El clon conserva los píxeles si la pantalla se cierra durante la exportación.
+        snapshot = image.clone();
+      }
+      final byteData = await snapshot.toByteData(format: ui.ImageByteFormat.png);
+      if (byteData == null) throw StateError('No se pudo codificar la imagen');
+      await galServices.saveImageToGallery(
+        byteData.buffer.asUint8List(byteData.offsetInBytes, byteData.lengthInBytes),
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Imagen guardada')),
+      );
+    } catch (error) {
+      _showError('No se pudo guardar la imagen. Revisá los permisos de galería.');
+    } finally {
+      snapshot?.dispose();
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    filteredImage?.dispose();
+    super.dispose();
   }
 
   @override
@@ -212,14 +149,14 @@ class _FiltersScreenState
           IconButton(
             iconSize: 32,
             color: Colors.white,
-            onPressed: saveImage,
+            onPressed: _busy || textureSource == null ? null : saveImage,
             icon: Icon(
               Icons.save_alt_sharp,
             ),
           ),
         ],
       ),
-      body: Center(
+      body: _busy && textureSource == null ? const Center(child: CircularProgressIndicator()) : Center(
         child:
             filteredImage ==
                 null
@@ -243,7 +180,7 @@ class _FiltersScreenState
           children: [
             Center(
               child: ElevatedButton(
-                onPressed: applyBrightnessFilter,
+                onPressed: _busy || textureSource == null ? null : applyBrightnessFilter,
                 style: ElevatedButton.styleFrom(
                   foregroundColor: Colors.black,
                   fixedSize: Size(
@@ -273,7 +210,7 @@ class _FiltersScreenState
             ),
             Center(
               child: ElevatedButton(
-                onPressed: applyBlackAndWhite,
+                onPressed: _busy || textureSource == null ? null : applyBlackAndWhite,
                 style: ElevatedButton.styleFrom(
                   foregroundColor: Colors.grey,
                   fixedSize: Size(
@@ -303,7 +240,7 @@ class _FiltersScreenState
             ),
             Center(
               child: ElevatedButton(
-                onPressed: applyMonochrome,
+                onPressed: _busy || textureSource == null ? null : applyMonochrome,
                 style: ElevatedButton.styleFrom(
                   foregroundColor: Colors.orange,
                   fixedSize: Size(
@@ -333,7 +270,7 @@ class _FiltersScreenState
             ),
             Center(
               child: ElevatedButton(
-                onPressed: applyDuotone,
+                onPressed: _busy || textureSource == null ? null : applyDuotone,
                 style: ElevatedButton.styleFrom(
                   foregroundColor: Colors.indigoAccent,
                   fixedSize: Size(
@@ -363,7 +300,7 @@ class _FiltersScreenState
             ),
             Center(
               child: ElevatedButton(
-                onPressed: applyPoster,
+                onPressed: _busy || textureSource == null ? null : applyPoster,
                 style: ElevatedButton.styleFrom(
                   foregroundColor: Colors.redAccent,
                   fixedSize: Size(

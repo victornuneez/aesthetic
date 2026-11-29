@@ -10,6 +10,17 @@ Aplicación móvil desarrollada en **Flutter** que permite capturar o importar u
 
 ## Arquitectura del proyecto
 
+```mermaid
+flowchart TD
+    H[HomeScreen] --> P[Permisos e ImagePickerService]
+    P --> F[FiltersScreen]
+    F --> S[FiltersService]
+    S --> I[Imagen procesada]
+    I --> G[GalServices]
+    G --> A[Galería: álbum aesthetic]
+```
+
+
 El proyecto sigue una separación entre **screens** (UI/estado), **widgets** (componentes reutilizables) y **services** (lógica de acceso a plugins nativos), aislando cada dependencia de terceros detrás de una clase de servicio propia.
 
 ```
@@ -42,14 +53,14 @@ lib/
 Inicializa la app con `runApp`, define `MyApp` como `StatelessWidget` raíz con un `MaterialApp` sin banner de debug, cuya pantalla inicial es `HomeScreen`.
 
 ### `HomeScreen`
-- Al montarse (`initState`), solicita automáticamente el permiso de cámara (`_initRequestCameraPermission`). Si el permiso quedó **permanentemente denegado**, muestra el `PermissionDialog`.
+- Solicita el permiso de cámara únicamente al elegir tomar una foto.
 - Botón flotante (`FloatingActionButton`) que abre un `AlertDialog` con dos opciones:
-  - **Tomar foto**: llama a `_getImageFromCamera`, que revisa el estado del permiso:
+  - **Tomar foto**: llama a `_pickImage(true)`, que revisa el estado del permiso:
     - `isGranted` → abre la cámara directamente.
     - `isDenied` → vuelve a solicitar el permiso; si se concede, abre la cámara.
     - `isPermanentlyDenied` → muestra el diálogo para ir a Configuración.
-  - **Importar desde la galería**: llama a `_getImageFromGallery`, que no requiere permiso explícito porque `image_picker` gestiona el acceso a la galería internamente.
-- Si el usuario cancela la selección (`XFile` nulo), no ocurre ninguna navegación (manejo defensivo de errores).
+  - **Importar desde la galería**: llama a `_pickImage(false)`, que no requiere permiso explícito porque `image_picker` gestiona el acceso a la galería internamente.
+- Si el usuario cancela la selección (`XFile` nulo), no ocurre ninguna navegación. Se cierra el diálogo antes de abrir el selector.
 - Al obtener una imagen válida, navega a `FiltersScreen` pasándole el `XFile`.
 
 ### `PermissionDialog`
@@ -71,7 +82,7 @@ Inicializa la app con `runApp`, define `MyApp` como `StatelessWidget` raíz con 
 | DUOTONE | `applyDuotone` | `FalseColorShaderConfiguration` |
 | POSTER | `applyPoster` | `PosterizeShaderConfiguration` con `colorLevels = 3.0` |
 
-- **Guardar** (ícono en el `AppBar`): convierte el `ui.Image` filtrado a bytes PNG (`toByteData` + `ImageByteFormat.png`), los envía a `GalServices.saveImageToGallery`, y muestra un `SnackBar` de confirmación ("Imagen guardada"). Antes de usar el `context` tras el `await`, valida `mounted` para evitar errores si el widget ya no está en el árbol.
+- **Guardar** (ícono en el `AppBar`): convierte el `ui.Image` filtrado a bytes PNG (`toByteData` + `ImageByteFormat.png`), los envía a `GalServices.saveImageToGallery`, y muestra un `SnackBar` de confirmación ("Imagen guardada"). También permite guardar la imagen original sin seleccionar un filtro. Los controles se deshabilitan durante el procesamiento y guardado; se controlan excepciones y se verifica `mounted` antes de actualizar la interfaz.
 
 ### Servicios (`services/`)
 
@@ -84,24 +95,35 @@ Inicializa la app con `runApp`, define `MyApp` como `StatelessWidget` raíz con 
 
 El manejo de permisos se concentra en el flujo de captura por cámara (la galería no requiere permiso explícito vía `image_picker`):
 
-1. Al iniciar la app se solicita el permiso de cámara una única vez.
+1. El permiso se solicita al seleccionar la cámara, no al iniciar la app.
 2. Cada vez que el usuario intenta tomar una foto, se vuelve a chequear el estado (`granted`, `denied`, `permanentlyDenied`) antes de abrir la cámara.
 3. Si el permiso fue denegado permanentemente, se muestra un diálogo que redirige a la configuración del sistema en lugar de bloquear la app o lanzar una excepción.
 
 ## Requisitos para ejecutar el proyecto
 
-Este repositorio incluye únicamente el código Dart de `lib/`; para correrlo hace falta además:
-
-- Flutter SDK instalado.
-- Un `pubspec.yaml` que declare las dependencias: `image_picker`, `permission_handler`, `flutter_image_filters`, `gal`.
-- Configuración nativa de permisos:
-  - **Android**: permisos de cámara y almacenamiento en `AndroidManifest.xml`.
-  - **iOS**: claves `NSCameraUsageDescription` y `NSPhotoLibraryUsageDescription`/`NSPhotoLibraryAddUsageDescription` en `Info.plist`.
+El repositorio incluye el proyecto Flutter, sus dependencias y configuración nativa. Requiere Flutter con Dart compatible con ^3.12.2 y un dispositivo o emulador. Para iOS se necesita macOS y Xcode; la configuración de permisos y compilación debe comprobarse en el dispositivo.
 
 ```bash
+git clone https://github.com/victornuneez/aesthetic.git
+cd aesthetic
+flutter doctor
 flutter pub get
 flutter run
 ```
+
+## Verificación
+
+```bash
+flutter analyze
+flutter test
+```
+
+La prueba de widgets comprueba la pantalla inicial y las opciones de selección. Para validar los plugins nativos, probar manualmente: cancelar el selector, denegar y conceder permisos, importar una imagen, guardar sin filtro, aplicar los cinco filtros, guardar en la galería y volver durante el procesamiento.
+
+## Limitaciones
+
+Proyecto académico de edición local. No incluye cuentas, sincronización ni edición avanzada. La compatibilidad de filtros y permisos debe verificarse en dispositivos Android/iOS; no se afirma soporte web.
+
 ## Autor
 
 Victor Nunez
