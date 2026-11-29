@@ -1,12 +1,12 @@
 # Aesthetic
 
-Aplicación móvil desarrollada en **Flutter** que permite capturar o importar una foto, aplicarle filtros en tiempo real y guardar el resultado en la galería del dispositivo.
+Aplicación móvil desarrollada en **Flutter** que permite capturar o importar una foto, aplicarle filtros y previsualizar el resultado y guardar el resultado en la galería del dispositivo.
 
 ## Flujo de la app
 
 1. **Seleccionar**: el usuario elige entre tomar una foto con la cámara o importarla desde la galería.
-2. **Editar**: la imagen se muestra en una pantalla de edición con una barra de filtros en la parte inferior; cada filtro se aplica en tiempo real sobre la imagen.
-3. **Guardar**: la imagen filtrada se exporta y se guarda en la galería del dispositivo, mostrando una confirmación al usuario.
+2. **Editar**: la imagen se muestra en una pantalla de edición con una barra de filtros en la parte inferior; cada filtro se aplica de forma asíncrona y su resultado se muestra al finalizar.
+3. **Guardar**: la imagen original o filtrada se exporta y se guarda en la galería del dispositivo, mostrando una confirmación al usuario.
 
 ## Arquitectura del proyecto
 
@@ -71,7 +71,7 @@ Inicializa la app con `runApp`, define `MyApp` como `StatelessWidget` raíz con 
 ### `FiltersScreen`
 - Recibe el `XFile` de la imagen seleccionada.
 - En `initState`, convierte el archivo en un `TextureSource` (`_loadTexture`) mediante `FiltersService.loadImage`, necesario para aplicar los shaders.
-- Mientras el `TextureSource` no esté listo, muestra la imagen original con `Image.file`; una vez aplicado un filtro, se muestra con `RawImage` usando el `ui.Image` resultante.
+- Durante la carga inicial del `TextureSource`, muestra un indicador de progreso. Una vez finalizada la carga, muestra la imagen original con `Image.file`; después de aplicar un filtro, utiliza `RawImage` con el `ui.Image` resultante. Si falla la carga, informa el error y mantiene los filtros y el guardado deshabilitados.
 - Barra inferior horizontal (`ListView` con `scrollDirection: Axis.horizontal`) con 5 botones de filtro:
 
 | Botón | Método | Filtro aplicado (`flutter_image_filters`) |
@@ -82,7 +82,7 @@ Inicializa la app con `runApp`, define `MyApp` como `StatelessWidget` raíz con 
 | DUOTONE | `applyDuotone` | `FalseColorShaderConfiguration` |
 | POSTER | `applyPoster` | `PosterizeShaderConfiguration` con `colorLevels = 3.0` |
 
-- **Guardar** (ícono en el `AppBar`): convierte el `ui.Image` filtrado a bytes PNG (`toByteData` + `ImageByteFormat.png`), los envía a `GalServices.saveImageToGallery`, y muestra un `SnackBar` de confirmación ("Imagen guardada"). También permite guardar la imagen original sin seleccionar un filtro. Los controles se deshabilitan durante el procesamiento y guardado; se controlan excepciones y se verifica `mounted` antes de actualizar la interfaz.
+- **Guardar** (ícono en el `AppBar`): convierte el `ui.Image` filtrado a bytes PNG (`toByteData` + `ImageByteFormat.png`), los envía a `GalServices.saveImageToGallery`, y muestra un `SnackBar` de confirmación ("Imagen guardada"). También permite guardar la imagen original sin seleccionar un filtro. Los botones de filtros y guardado se deshabilitan mientras `_busy` es verdadero o no existe una textura válida. Las operaciones no se encolan: se impide iniciar otra hasta terminar la actual; se controlan excepciones y se verifica `mounted` antes de actualizar la interfaz.
 
 ### Servicios (`services/`)
 
@@ -98,6 +98,12 @@ El manejo de permisos se concentra en el flujo de captura por cámara (la galer�
 1. El permiso se solicita al seleccionar la cámara, no al iniciar la app.
 2. Cada vez que el usuario intenta tomar una foto, se vuelve a chequear el estado (`granted`, `denied`, `permanentlyDenied`) antes de abrir la cámara.
 3. Si el permiso fue denegado permanentemente, se muestra un diálogo que redirige a la configuración del sistema en lugar de bloquear la app o lanzar una excepción.
+
+### Configuración nativa
+
+- Android: el manifiesto declara `CAMERA` y `WRITE_EXTERNAL_STORAGE` limitado hasta API 29.
+- iOS: `Info.plist` declara `NSCameraUsageDescription`, `NSPhotoLibraryUsageDescription` y `NSPhotoLibraryAddUsageDescription`.
+- La selección mediante `image_picker` y la exportación mediante `gal` dependen de los permisos y del comportamiento del sistema operativo. Estas declaraciones no garantizan por sí solas que todos los flujos funcionen en todas las versiones; deben comprobarse en dispositivos reales.
 
 ## Requisitos para ejecutar el proyecto
 
