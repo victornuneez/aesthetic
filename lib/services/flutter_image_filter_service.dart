@@ -1,5 +1,5 @@
 import 'package:flutter_image_filters/flutter_image_filters.dart';
-import 'dart:io';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 class FiltersService {
@@ -8,10 +8,10 @@ class FiltersService {
     TextureSource
   >
   loadImage(
-    File file,
+    Uint8List bytes,
   ) async {
-    return await TextureSource.fromFile(
-      file,
+    return await TextureSource.fromMemory(
+      bytes,
     );
   }
 

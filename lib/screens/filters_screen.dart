@@ -4,7 +4,7 @@ import 'package:aesthetic/services/gal_services.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_image_filters/flutter_image_filters.dart';
 import 'package:image_picker/image_picker.dart';
-import 'dart:io';
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 class FiltersScreen
     extends
@@ -54,8 +54,11 @@ class _FiltersScreenState
   // Carga la textura y evita actualizar una pantalla que ya fue cerrada.
   Future<void> _loadTexture() async {
     try {
-      final texture = await filterServices.loadImage(File(widget.image.path));
-      if (!mounted) return;
+      final texture = await filterServices.loadImage(await widget.image.readAsBytes());
+      if (!mounted) {
+        texture.image.dispose();
+        return;
+      }
       setState(() => textureSource = texture);
     } catch (error) {
       _showError('No se pudo cargar la imagen.');
@@ -112,10 +115,10 @@ class _FiltersScreenState
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Imagen guardada')),
+        SnackBar(content: Text(kIsWeb ? 'Descarga PNG iniciada' : 'Imagen guardada')),
       );
     } catch (error) {
-      _showError('No se pudo guardar la imagen. Revisá los permisos de galería.');
+      _showError(kIsWeb ? 'No se pudo descargar la imagen.' : 'No se pudo guardar la imagen. Revisá los permisos de galería.');
     } finally {
       snapshot?.dispose();
       if (mounted) setState(() => _busy = false);
@@ -158,16 +161,9 @@ class _FiltersScreenState
       ),
       body: _busy && textureSource == null ? const Center(child: CircularProgressIndicator()) : Center(
         child:
-            filteredImage ==
-                null
-            ? Image.file(
-                File(
-                  widget.image.path,
-                ),
-              )
-            : RawImage(
-                image: filteredImage,
-              ),
+            textureSource == null
+            ? const Text('No se pudo cargar la imagen')
+            : RawImage(image: filteredImage ?? textureSource!.image, fit: BoxFit.contain),
       ),
       bottomNavigationBar: Container(
         height: 85,

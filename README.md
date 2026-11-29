@@ -2,6 +2,12 @@
 
 Aplicación móvil desarrollada en **Flutter** que permite capturar o importar una foto, aplicarle filtros y previsualizar el resultado y guardar el resultado en la galería del dispositivo.
 
+## Live Demo
+
+[Probar Aesthetic en el navegador](https://victornuneez.github.io/aesthetic/) (disponible tras el despliegue).
+
+La versión web permite elegir una imagen local, aplicar los cinco filtros y descargar el PNG. No utiliza cámara ni álbum nativo; el procesamiento ocurre en el navegador. No se envían fotos a un servidor.
+
 ## Flujo de la app
 
 1. **Seleccionar**: el usuario elige entre tomar una foto con la cámara o importarla desde la galería.
@@ -71,7 +77,7 @@ Inicializa la app con `runApp`, define `MyApp` como `StatelessWidget` raíz con 
 ### `FiltersScreen`
 - Recibe el `XFile` de la imagen seleccionada.
 - En `initState`, convierte el archivo en un `TextureSource` (`_loadTexture`) mediante `FiltersService.loadImage`, necesario para aplicar los shaders.
-- Durante la carga inicial del `TextureSource`, muestra un indicador de progreso. Una vez finalizada la carga, muestra la imagen original con `Image.file`; después de aplicar un filtro, utiliza `RawImage` con el `ui.Image` resultante. Si falla la carga, informa el error y mantiene los filtros y el guardado deshabilitados.
+- Durante la carga inicial del `TextureSource`, muestra un indicador de progreso. Una vez finalizada la carga, muestra la imagen original con `RawImage`; después de aplicar un filtro, utiliza `RawImage` con el `ui.Image` resultante. Si falla la carga, informa el error y mantiene los filtros y el guardado deshabilitados.
 - Barra inferior horizontal (`ListView` con `scrollDirection: Axis.horizontal`) con 5 botones de filtro:
 
 | Botón | Método | Filtro aplicado (`flutter_image_filters`) |
@@ -89,7 +95,7 @@ Inicializa la app con `runApp`, define `MyApp` como `StatelessWidget` raíz con 
 - **`ImagePickerService`**: expone `loadImageFromGallery()` y `loadImageFromCamera()`, ambos usando `ImagePicker().pickImage(source: ...)`.
 - **`PermissionHandlerService`**: expone `requestCameraPermission()`, `checkCameraPermission()` y `openSettings()`, encapsulando `Permission.camera` y `openAppSettings()`.
 - **`FiltersService`**: expone `loadImage()` para crear el `TextureSource`, y un método por cada filtro (`original`, `blackAndWhite`, `monochrome`, `duotone`, `poster`), cada uno instanciando la configuración de shader correspondiente y exportándola sobre el tamaño original de la imagen.
-- **`GalServices`**: expone `saveImageToGallery(Uint8List bytes)`, que llama a `Gal.putImageBytes` guardando la imagen dentro de un álbum llamado `"aesthetic"`.
+- **`GalServices`**: expone `saveImageToGallery(Uint8List bytes)`, que usa `Gal.putImageBytes` en móvil y una descarga PNG en web.
 
 ## Manejo de permisos
 
@@ -128,7 +134,7 @@ La prueba de widgets comprueba la pantalla inicial y las opciones de selección.
 
 ## Limitaciones
 
-Proyecto académico de edición local. No incluye cuentas, sincronización ni edición avanzada. La compatibilidad de filtros y permisos debe verificarse en dispositivos Android/iOS; no se afirma soporte web.
+Proyecto académico de edición local. No incluye cuentas, sincronización ni edición avanzada. La compatibilidad de filtros y permisos debe verificarse en dispositivos Android/iOS; la versión web requiere comprobar los filtros y la descarga en un navegador compatible.
 
 ## Autor
 
